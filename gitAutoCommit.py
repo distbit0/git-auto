@@ -95,11 +95,13 @@ def generate_commit_message():
 
 
 def append_error_to_inbox(message, repoAbsPath):
-    indented_message = "\n".join(f"    {line}" for line in message.splitlines())
+    # Every inbox addition is one Markdown list item, so the entry's later
+    # lines are indented under it and the failure stays a code block within it.
+    indented_message = "\n".join(f"        {line}" for line in message.splitlines())
     entry = (
-        "\n\ngit auto-commit error:\n"
-        f"producer: {PRODUCER_PATH}\n"
-        f"repository: {repoAbsPath}\n\n"
+        "\n\n- git auto-commit error:\n"
+        f"    producer: {PRODUCER_PATH}\n"
+        f"    repository: {repoAbsPath}\n\n"
         f"{indented_message}\n"
     )
 

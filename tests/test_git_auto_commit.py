@@ -96,11 +96,11 @@ class GitAutoCommitTests(unittest.TestCase):
             inbox_content = inbox_path.read_text(encoding="utf-8")
 
         self.assertTrue(inbox_content.startswith(existing_content))
-        self.assertIn("git auto-commit error:", inbox_content)
-        self.assertIn(f"producer: {MODULE_PATH}", inbox_content)
-        self.assertIn("repository: /home/pimania/notes", inbox_content)
+        self.assertIn("\n\n- git auto-commit error:\n", inbox_content)
+        self.assertIn(f"\n    producer: {MODULE_PATH}\n", inbox_content)
+        self.assertIn("\n    repository: /home/pimania/notes\n", inbox_content)
         for failure_line in failure_message.splitlines():
-            self.assertIn(f"    {failure_line}", inbox_content)
+            self.assertIn(f"\n        {failure_line}", inbox_content)
 
     def test_commit_retries_captured_gitguardian_dns_failure(self):
         captured_failure_path = (
