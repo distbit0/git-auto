@@ -31,3 +31,9 @@
 - Decision: `gp` may commit staged changes left by another process after the staged diff remains stable for the configured wait, and may resume immediately when its own pending marker exists.
 - Rationale: scheduled automation must eventually recover abandoned staged work without racing an active commit or blocking forever on state from a dead process.
 - Constraint: a stale Git lock is removable only when no Git process still owns repository work. Already-pushed commits are never rewritten; later corrections use later commits.
+
+## Recovering managed repositories after a hard crash
+
+- Date: 2026-12-05
+- Decision: after a forced power-off, check every repository the cron jobs auto-commit (`~/notes`, `~/docs`, `~/misc-syncs`, `~/.local/share/chezmoi`) and any worktree that was mid-commit, not just `~/dev`, with `find .git -type f -empty`. Move empty objects aside rather than deleting them, point the branch back at its last good reflog commit, and rebuild a damaged index with `rm .git/index && git read-tree HEAD`. Then fetch before committing: a commit pushed seconds before the crash survives on GitHub even though its local loose objects are empty, and the fetch restores them.
+- Rationale: the 5 Dec 17:30 crash zeroed objects in both the notes and chezmoi repositories; the first repair checked only notes and `~/dev`, so chezmoi kept failing for three more hours. Committing on the rewound branch without fetching first created a divergence from the already-pushed commit, and the encrypted `.asc` files can't be rebased textually.
