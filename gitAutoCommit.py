@@ -106,10 +106,23 @@ def append_error_to_inbox(message, repoAbsPath):
     )
 
     try:
+        inbox_content = (
+            ERROR_INBOX_PATH.read_text(encoding="utf-8") if ERROR_INBOX_PATH.exists() else ""
+        )
+        # An unresolved failure recurs on every run with only counts and timings
+        # changed, so the inbox keeps one copy until the user clears it.
+        if comparable_inbox_text(entry.strip()) in comparable_inbox_text(inbox_content):
+            logger.info(f"Same auto-commit error for {repoAbsPath} is already in the inbox")
+            return
         with ERROR_INBOX_PATH.open("a", encoding="utf-8") as inbox_file:
             inbox_file.write(entry)
     except OSError as exc:
         logger.warning(f"Failed to append auto-commit error to {ERROR_INBOX_PATH}: {exc}")
+
+
+def comparable_inbox_text(text):
+    without_trailing_spaces = re.sub(r"[ \t]+$", "", text, flags=re.MULTILINE)
+    return re.sub(r"\d+", "N", without_trailing_spaces)
 
 
 def report_error(message, repoAbsPath):

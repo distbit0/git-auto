@@ -102,6 +102,64 @@ class GitAutoCommitTests(unittest.TestCase):
         for failure_line in failure_message.splitlines():
             self.assertIn(f"\n        {failure_line}", inbox_content)
 
+    def test_recurring_error_is_appended_to_inbox_once(self):
+        # Unresolved rebase conflicts recur hourly; only the commit count differs.
+        def rebase_conflict_message(local_commit_count):
+            with tempfile.TemporaryDirectory() as repo_path:
+                fixed_dates = {
+                    **os.environ,
+                    "GIT_AUTHOR_DATE": "2026-12-06T12:00:00+07:00",
+                    "GIT_COMMITTER_DATE": "2026-12-06T12:00:00+07:00",
+                }
+
+                def commit_file_content(content):
+                    (Path(repo_path) / "settings.txt").write_text(content, encoding="utf-8")
+                    subprocess.run(
+                        ["git", "commit", "-qam", content], cwd=repo_path, env=fixed_dates, check=True
+                    )
+
+                git(repo_path, "init", "-q", "-b", "master")
+                configure_test_repo(repo_path)
+                (Path(repo_path) / "settings.txt").write_text("base", encoding="utf-8")
+                git(repo_path, "add", "settings.txt")
+                commit_file_content("base")
+                git(repo_path, "checkout", "-q", "-b", "upstream")
+                commit_file_content("upstream")
+                git(repo_path, "checkout", "-q", "master")
+                for commit_index in range(local_commit_count):
+                    commit_file_content(f"local {commit_index}")
+                failed_rebase = subprocess.run(
+                    ["git", "rebase", "upstream"],
+                    cwd=repo_path,
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertNotEqual(failed_rebase.returncode, 0)
+                return git_auto_commit.command_failure_message(
+                    failed_rebase.args,
+                    failed_rebase.returncode,
+                    failed_rebase.stdout,
+                    failed_rebase.stderr,
+                )
+
+        first_failure = rebase_conflict_message(2)
+        repeated_failure = rebase_conflict_message(3)
+        self.assertIn("(1/2)", first_failure)
+        self.assertIn("(1/3)", repeated_failure)
+
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            inbox_path = Path(temporary_directory) / "inbox-index.md"
+            inbox_path.write_text("# yet-to-be processed\n", encoding="utf-8")
+            with mock.patch.object(git_auto_commit, "ERROR_INBOX_PATH", inbox_path):
+                git_auto_commit.append_error_to_inbox(first_failure, "/home/pimania/notes")
+                git_auto_commit.append_error_to_inbox(repeated_failure, "/home/pimania/notes")
+                git_auto_commit.append_error_to_inbox(repeated_failure, "/home/pimania/dev/git-auto")
+            inbox_content = inbox_path.read_text(encoding="utf-8")
+
+        self.assertEqual(inbox_content.count("- git auto-commit error:"), 2)
+        self.assertEqual(inbox_content.count("repository: /home/pimania/notes\n"), 1)
+        self.assertEqual(inbox_content.count("repository: /home/pimania/dev/git-auto\n"), 1)
+
     def test_commit_retries_captured_gitguardian_dns_failure(self):
         captured_failure_path = (
             Path(__file__).parent / "fixtures" / "gitguardian_dns_failure.txt"
