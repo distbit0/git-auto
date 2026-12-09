@@ -122,7 +122,9 @@ def append_error_to_inbox(message, repoAbsPath):
 
 def comparable_inbox_text(text):
     without_trailing_spaces = re.sub(r"[ \t]+$", "", text, flags=re.MULTILINE)
-    return re.sub(r"\d+", "N", without_trailing_spaces)
+    # Durations change format between runs ("44.8ms", "222ms", "1.2s"), so a
+    # number with its decimals and time unit counts as one placeholder.
+    return re.sub(r"\d+(?:\.\d+)?(?:[nuµm]?s)?", "N", without_trailing_spaces)
 
 
 def report_error(message, repoAbsPath):

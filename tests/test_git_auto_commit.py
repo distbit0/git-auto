@@ -160,6 +160,25 @@ class GitAutoCommitTests(unittest.TestCase):
         self.assertEqual(inbox_content.count("repository: /home/pimania/notes\n"), 1)
         self.assertEqual(inbox_content.count("repository: /home/pimania/dev/git-auto\n"), 1)
 
+    def test_recurring_gitleaks_failure_with_changed_scan_duration_is_appended_once(self):
+        # Captured from two hourly misc-syncs runs on 6 Dec 2026: gitleaks reports
+        # the scan duration as "44.8ms" in one and "222ms" in the other.
+        fixtures_path = Path(__file__).parent / "fixtures"
+        first_failure = (fixtures_path / "gitleaks_false_positive_first.txt").read_text(encoding="utf-8")
+        repeated_failure = (fixtures_path / "gitleaks_false_positive_repeat.txt").read_text(encoding="utf-8")
+        self.assertIn("in 44.8ms", first_failure)
+        self.assertIn("in 222ms", repeated_failure)
+
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            inbox_path = Path(temporary_directory) / "inbox-index.md"
+            inbox_path.write_text("# yet-to-be processed\n", encoding="utf-8")
+            with mock.patch.object(git_auto_commit, "ERROR_INBOX_PATH", inbox_path):
+                git_auto_commit.append_error_to_inbox(first_failure, "/home/pimania/misc-syncs")
+                git_auto_commit.append_error_to_inbox(repeated_failure, "/home/pimania/misc-syncs")
+            inbox_content = inbox_path.read_text(encoding="utf-8")
+
+        self.assertEqual(inbox_content.count("- git auto-commit error:"), 1)
+
     def test_commit_retries_captured_gitguardian_dns_failure(self):
         captured_failure_path = (
             Path(__file__).parent / "fixtures" / "gitguardian_dns_failure.txt"
